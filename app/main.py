@@ -1,0 +1,14 @@
+from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from app.core.config import settings
+from app.database.connection import engine
+from app.routes.health import router as health_router
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await engine.dispose()
+
+app = FastAPI( title="VitaMind", version="2.0.0", debug=True,lifespan=lifespan,)
+
+app.include_router(health_router)

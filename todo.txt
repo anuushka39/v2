@@ -1,0 +1,47 @@
+Feature	             What it should do
+User management	     Manage user profiles and preferences
+Meal tracking	     Log meals through text or photos
+Nutrition analysis	 Calculate calories and nutritional values
+AI assistant	     Answer health and nutrition-related questions
+Reminders	         Send meal, water, and sleep reminders
+Reports	             Show daily and weekly nutrition summaries 
+
+A. Health and lifestyle tracking
+- Natural-language meal logging
+- Meal image recognition using Gemini Vision
+- Water intake tracking
+- Sleep tracking
+- Exercise tracking
+- Weight tracking
+
+B. Persistent user memory
+- Store meal and lifestyle history.
+- Remember user preferences.
+- Remember allergies.
+- Remember health goals.
+- Retrieve historical information across days, weeks and months.
+
+C. Nutrition intelligence
+- Calculate calories and macronutrients.
+- Provide daily nutrition balance.
+- Give context-aware recommendations based on the entire day's activity.
+- Recommend affordable, practical Indian household ingredients.
+- Retrieve expert nutrition knowledge using RAG and FAISS.
+- Suggest healthier alternatives to meals.
+
+D. Reports and reminders
+- Daily health dashboard.
+- Smart water, meal and exercise reminders.
+- Sleep reminder and confirmation loop.
+- Weekly nutrition reports.
+
+E. Conversational interface
+- Telegram integration.
+- WhatsApp integration.
+- Text-based interactions.
+- Image-based meal logging.
+- Context-aware AI conversations.
+
+V1 — Backend Foundation	FastAPI, MySQL, configuration, logging, database sessions, dependency injection, User CRUD
+V2 — Core Backend	Meal analysis, conversation memory, reminders, Telegram/WhatsApp, middleware, rate limiting
+V3 — AI Intelligence	FAISS, nutrition recommendations, weekly reports, alternate LLM comparison
