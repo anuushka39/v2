@@ -43,5 +43,6 @@ E. Conversational interface
 - Context-aware AI conversations.
 
 V1 — Backend Foundation	FastAPI, MySQL, configuration, logging, database sessions, dependency injection, User CRUD
+do pip install alembic, then alembic init -t async alembic
 V2 — Core Backend	Meal analysis, conversation memory, reminders, Telegram/WhatsApp, middleware, rate limiting
 V3 — AI Intelligence	FAISS, nutrition recommendations, weekly reports, alternate LLM comparison
