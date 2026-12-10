@@ -120,3 +120,18 @@ class ReminderResponse(ORMBaseSchema):
     is_active: bool
     last_sent_at: datetime | None
     created_at: datetime
+
+
+from datetime import date
+from pydantic import BaseModel
+
+
+class MealDailySummary(BaseModel):
+    user_id: int
+    day: date
+    meal_count: int
+    calories: float
+    protein: float
+    carbohydrates: float
+    fats: float
+
