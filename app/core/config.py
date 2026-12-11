@@ -7,7 +7,17 @@ class Settings(BaseSettings):
     ENCRYPTION_KEY: str
     TELEGRAM_BOT_TOKEN: str
     TELEGRAM_WEBHOOK_SECRET: str
+    DEBUG: bool = False
+
+    # CORS
+    CORS_ORIGINS: str = (
+        "http://localhost:3000,"
+        "http://localhost:5173"
+    )
+
+    # Rate limiting
+    RATE_LIMIT_REQUESTS: int = 60
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
 settings = Settings()
 
-#1. Webhook authentication: Anyone who discovers your endpoint URL could otherwise send fake Telegram updates. We'll use Telegram's secret_token and validate the X-Telegram-Bot-Api-Secret-Token header.
-#2. Duplicate update prevention: Telegram can retry webhook deliveries. We should prevent the same message from being processed twice using update_id.
+

@@ -1,4 +1,4 @@
-
+import pytest_asyncio
 import pytest
 from unittest.mock import AsyncMock, patch
 
@@ -15,10 +15,13 @@ VALID_HEADERS = {
 }
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def client():
     async with AsyncClient(
-        transport=ASGITransport(app=app),
+        transport=ASGITransport(
+            app=app,
+            raise_app_exceptions=False,
+        ),
         base_url="http://test",
     ) as ac:
         yield ac
@@ -44,6 +47,22 @@ def telegram_payload():
     }
 
 
+@pytest.fixture(autouse=True)
+def mock_update_repository():
+    with (
+        patch(
+            "app.routes.telegram.TelegramRepository.claim_update",
+            new_callable=AsyncMock,
+            return_value=True,
+        ) as mock_claim,
+        patch(
+            "app.routes.telegram.TelegramRepository.release_update",
+            new_callable=AsyncMock,
+        ) as mock_release,
+    ):
+        yield mock_claim, mock_release
+
+
 @pytest.mark.asyncio
 async def test_invalid_webhook_secret(client, telegram_payload):
     response = await client.post(
@@ -65,6 +84,52 @@ async def test_missing_webhook_secret(client, telegram_payload):
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_missing_update_id(client):
+    response = await client.post(
+        WEBHOOK_URL,
+        json={"message": {"text": "Hello"}},
+        headers=VALID_HEADERS,
+    )
+
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_duplicate_update_is_ignored(
+    client, telegram_payload, mock_update_repository
+):
+    mock_claim, _ = mock_update_repository
+    mock_claim.return_value = False
+
+    with (
+        patch(
+            "app.routes.telegram.UserService.get_or_create_telegram_user",
+            new_callable=AsyncMock,
+        ) as mock_user,
+        patch(
+            "app.routes.telegram.MessageService.chat",
+            new_callable=AsyncMock,
+        ) as mock_chat,
+        patch(
+            "app.routes.telegram.send_telegram_message",
+            new_callable=AsyncMock,
+        ) as mock_send,
+    ):
+        response = await client.post(
+            WEBHOOK_URL,
+            json=telegram_payload,
+            headers=VALID_HEADERS,
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "duplicate": True}
+
+    mock_user.assert_not_awaited()
+    mock_chat.assert_not_awaited()
+    mock_send.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -94,20 +159,16 @@ async def test_start_command_creates_user_and_sends_welcome(
     assert response.status_code == 200
     assert response.json() == {"ok": True}
 
-    mock_user.assert_awaited_once_with(
-        db=mock_user.call_args.kwargs["db"],
-        telegram_id="987654",
-        name="Anu",
-    )
+    mock_user.assert_awaited_once()
+    assert mock_user.call_args.kwargs["telegram_id"] == "987654"
+    assert mock_user.call_args.kwargs["name"] == "Anu"
 
     mock_send.assert_awaited_once()
     assert "Welcome to VitaMind" in mock_send.call_args.args[1]
 
 
 @pytest.mark.asyncio
-async def test_existing_user_message_gets_gemini_reply(
-    client, telegram_payload
-):
+async def test_text_message_gets_gemini_reply(client, telegram_payload):
     with (
         patch(
             "app.routes.telegram.UserService.get_or_create_telegram_user",
@@ -192,10 +253,7 @@ async def test_update_without_message_is_ignored(client):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "missing_field",
-    ["from", "chat"],
-)
+@pytest.mark.parametrize("missing_field", ["from", "chat"])
 async def test_message_without_sender_or_chat_is_ignored(
     client, telegram_payload, missing_field
 ):
@@ -247,3 +305,29 @@ async def test_sender_without_first_name_uses_default_name(
 
     assert response.status_code == 200
     assert mock_user.call_args.kwargs["name"] == "User"
+
+
+@pytest.mark.asyncio
+async def test_failed_processing_releases_update(
+    client, telegram_payload, mock_update_repository
+):
+    _, mock_release = mock_update_repository
+
+    with (
+        patch(
+            "app.routes.telegram.UserService.get_or_create_telegram_user",
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("Database failure"),
+        ),
+    ):
+        response = await client.post(
+            WEBHOOK_URL,
+            json=telegram_payload,
+            headers=VALID_HEADERS,
+        )
+
+    assert response.status_code == 500
+    mock_release.assert_awaited_once_with(
+        mock_release.call_args.args[0],
+        telegram_payload["update_id"],
+    )

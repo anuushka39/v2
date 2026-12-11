@@ -98,3 +98,8 @@ class Reminder(Base):
             "is_active", "scheduled_at",
         ),
     )
+
+class TelegramUpdate(Base):
+    __tablename__ = "telegram_updates"
+    update_id: Mapped[int] = mapped_column(primary_key=True)
+    received_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False,)
