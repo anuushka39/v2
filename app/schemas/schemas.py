@@ -104,6 +104,7 @@ class HealthLogResponse(ORMBaseSchema):
 # REMINDER SCHEMAS
 
 class ReminderCreate(BaseModel):
+    user_id: int
     reminder_type: Literal["meal", "water", "sleep", "exercise", "custom"]
     message: str | None = Field(default=None, max_length=255)
     scheduled_at: datetime
