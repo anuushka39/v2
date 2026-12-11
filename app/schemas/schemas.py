@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, date
 from decimal import Decimal
 from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
@@ -42,6 +42,7 @@ class MealItem(BaseModel):
     fats: Decimal | None = Field(default=None, ge=0)
 
 class MealCreate(BaseModel):
+    user_id: int
     meal_type: str | None = Field(default=None, max_length=30)
     description: str | None = None
     items: list[MealItem] | None = None
@@ -67,6 +68,7 @@ class MealResponse(ORMBaseSchema):
 
 # CONVERSATION SCHEMAS
 class MessageCreate(BaseModel):
+    user_id: int
     role: Literal["user", "assistant", "system", "tool"]
     content: str = Field(min_length=1)
 
@@ -121,9 +123,6 @@ class ReminderResponse(ORMBaseSchema):
     last_sent_at: datetime | None
     created_at: datetime
 
-
-from datetime import date
-from pydantic import BaseModel
 
 
 class MealDailySummary(BaseModel):
