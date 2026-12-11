@@ -19,3 +19,6 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Persistent Chroma database
+data/chroma/

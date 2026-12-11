@@ -1,5 +1,8 @@
 
 import pytest
+from unittest.mock import AsyncMock
+
+from app.services.memory import MemoryService
 
 
 async def create_chat_user(client):
@@ -10,6 +13,7 @@ async def create_chat_user(client):
             "telegram_id": "chat-test-user"
         }
     )
+
     assert response.status_code == 201
     return response.json()["id"]
 
@@ -24,6 +28,18 @@ async def test_chat_saves_both_messages(client, monkeypatch):
     monkeypatch.setattr(
         "app.services.messages.generate_response",
         mock_generate_response
+    )
+
+    monkeypatch.setattr(
+        MemoryService,
+        "sync_user_messages",
+        AsyncMock(return_value=None)
+    )
+
+    monkeypatch.setattr(
+        MemoryService,
+        "search",
+        AsyncMock(return_value=[])
     )
 
     user_id = await create_chat_user(client)
@@ -43,11 +59,15 @@ async def test_chat_saves_both_messages(client, monkeypatch):
         f"/messages/?user_id={user_id}"
     )
 
+    assert history.status_code == 200
+
     messages = history.json()
 
     assert len(messages) == 2
+
     assert messages[0]["role"] == "user"
     assert messages[0]["content"] == "Hello VitaMind!"
+
     assert messages[1]["role"] == "assistant"
     assert messages[1]["content"] == "Hello! How can I help you?"
 
@@ -66,16 +86,30 @@ async def test_chat_remembers_previous_messages(client, monkeypatch):
         mock_generate_response
     )
 
+    monkeypatch.setattr(
+        MemoryService,
+        "sync_user_messages",
+        AsyncMock(return_value=None)
+    )
+
+    monkeypatch.setattr(
+        MemoryService,
+        "search",
+        AsyncMock(return_value=[])
+    )
+
     user_id = await create_chat_user(client)
 
     # First conversation
-    await client.post(
+    first_response = await client.post(
         "/messages/chat",
         json={
             "user_id": user_id,
             "content": "I had dal and rice for lunch."
         }
     )
+
+    assert first_response.status_code == 200
 
     # Follow-up conversation
     response = await client.post(
@@ -87,6 +121,7 @@ async def test_chat_remembers_previous_messages(client, monkeypatch):
     )
 
     assert response.status_code == 200
+    assert len(prompts) == 2
 
     second_prompt = prompts[1]
 
