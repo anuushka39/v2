@@ -1,7 +1,7 @@
 from datetime import datetime, date
 from decimal import Decimal
 from typing import Any, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # COMMON SCHEMA
@@ -34,12 +34,31 @@ class UserResponse(ORMBaseSchema):
 # MEAL SCHEMAS
 class MealItem(BaseModel):
     name: str = Field(min_length=1, max_length=100)
-    quantity: Decimal | None = Field(default=None, gt=0)
+    # quantity: Decimal | None = Field(default=None, gt=0)
     unit: str | None = None
     calories: Decimal | None = Field(default=None, ge=0)
     protein: Decimal | None = Field(default=None, ge=0)
     carbohydrates: Decimal | None = Field(default=None, ge=0)
     fats: Decimal | None = Field(default=None, ge=0)
+    
+    # @field_validator("quantity")
+    # @classmethod
+    # def validate_quantity(cls, value):
+    #     if value is not None and value <= 0:
+    #         raise ValueError("Quantity must be greater than zero.")
+    #     return value
+
+# AI MEAL ANALYSIS SCHEMA
+
+class MealAnalysisResponse(BaseModel):
+    meal_type: str | None = None
+    description: str
+    items: list[MealItem]
+    calories: Decimal | None = Field(default=None, ge=0)
+    protein: Decimal | None = Field(default=None, ge=0)
+    carbohydrates: Decimal | None = Field(default=None, ge=0)
+    fats: Decimal | None = Field(default=None, ge=0)
+    notes: str | None = None
 
 class MealCreate(BaseModel):
     user_id: int
