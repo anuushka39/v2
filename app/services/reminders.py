@@ -1,5 +1,7 @@
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime
+from app.database.connection import SessionFactory
 
 from app.database.models import Reminder
 from app.repositories.reminders import ReminderRepository
@@ -40,3 +42,9 @@ class ReminderService:
         if "scheduled_at" in updates and updates["scheduled_at"] is None:
             raise HTTPException( status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="scheduled_at cannot be null.",)
         return await ReminderRepository.update(db, reminder, updates)
+
+    @staticmethod
+    async def check_due_reminders():
+        async with SessionFactory() as db:
+            now = datetime.now()
+            return await ReminderRepository.get_due_reminders(db, now)

@@ -1,4 +1,9 @@
 import pytest
+from datetime import datetime, timedelta
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.database.models import Reminder
+from app.repositories.reminders import ReminderRepository
 
 async def create_test_user(client):
     response = await client.post(
@@ -190,3 +195,57 @@ async def test_get_reminders_empty_history(client):
     )
     assert response.status_code == 200
     assert response.json() == []
+
+@pytest.mark.anyio
+async def test_get_due_reminders(client, test_engine):
+    user_id = await create_test_user(client)
+    now = datetime.now()
+
+    session_factory = async_sessionmaker(
+        test_engine, class_=AsyncSession, expire_on_commit=False
+    )
+
+    async with session_factory() as db:
+        reminders = [
+            Reminder(
+                user_id=user_id,
+                reminder_type="water",
+                scheduled_at=now - timedelta(minutes=30),
+                last_sent_at=None,
+                is_active=True,
+            ),
+            Reminder(
+                user_id=user_id,
+                reminder_type="meal",
+                scheduled_at=now - timedelta(minutes=30),
+                last_sent_at=now - timedelta(minutes=16),
+                is_active=True,
+            ),
+            Reminder(
+                user_id=user_id,
+                reminder_type="sleep",
+                scheduled_at=now - timedelta(minutes=30),
+                last_sent_at=now - timedelta(minutes=5),
+                is_active=True,
+            ),
+            Reminder(
+                user_id=user_id,
+                reminder_type="exercise",
+                scheduled_at=now + timedelta(minutes=10),
+                is_active=True,
+            ),
+            Reminder(
+                user_id=user_id,
+                reminder_type="custom",
+                scheduled_at=now - timedelta(minutes=30),
+                is_active=False,
+            ),
+        ]
+
+        db.add_all(reminders)
+        await db.commit()
+
+        due = await ReminderRepository.get_due_reminders(db, now)
+
+        assert len(due) == 2
+        assert {r.reminder_type for r in due} == {"water", "meal"}

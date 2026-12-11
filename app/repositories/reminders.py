@@ -1,5 +1,7 @@
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime, timedelta
+from sqlalchemy import and_, or_, select
+
 from app.database.models import Reminder, User
 
 class ReminderRepository:
@@ -56,3 +58,18 @@ class ReminderRepository:
         await db.commit()
         await db.refresh(reminder)
         return reminder
+
+    @staticmethod
+    async def get_due_reminders(db: AsyncSession, now: datetime) -> list[Reminder]:
+        result = await db.execute(
+            select(Reminder).where(
+                Reminder.is_active == True,
+                Reminder.scheduled_at <= now,
+                or_(
+                    Reminder.last_sent_at.is_(None),
+                    Reminder.last_sent_at <= now - timedelta(minutes=15)
+                )
+            )
+            .order_by(Reminder.scheduled_at.asc())
+        )
+        return list(result.scalars().all())
