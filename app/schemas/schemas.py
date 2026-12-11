@@ -83,6 +83,7 @@ class MessageResponse(ORMBaseSchema):
 # HEALTH LOG SCHEMAS
 
 class HealthLogCreate(BaseModel):
+    user_id: int
     log_type: Literal["water", "sleep", "exercise", "weight"]
     value: Decimal | None = Field(default=None, ge=0)
     unit: str | None = Field(default=None, max_length=30)
