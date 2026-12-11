@@ -98,7 +98,14 @@ class MessageResponse(ORMBaseSchema):
     content: str
     created_at: datetime
 
+class ChatRequest(BaseModel):
+    user_id: int
+    content: str = Field(min_length=1)
 
+
+class ChatResponse(BaseModel):
+    reply: str
+    
 # HEALTH LOG SCHEMAS
 
 class HealthLogCreate(BaseModel):

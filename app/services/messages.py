@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database.models import ConversationMessage
 from app.repositories.messages import MessageRepository
 from app.schemas.schemas import MessageCreate
+from app.integrations.gemini import generate_response
 
 class MessageService:
 
@@ -25,3 +26,31 @@ class MessageService:
         if not await MessageRepository.user_exists(db, user_id):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.",)
         return await MessageRepository.get_by_user(db, user_id, limit, offset)
+
+    
+    @staticmethod
+    async def chat(db: AsyncSession, user_id: int, content: str) -> str:
+        # Save user's message
+        user_message = await MessageService.create_message(db, MessageCreate( user_id=user_id, role="user", content=content))
+
+    # Fetch conversation history
+        history = await MessageService.get_conversation_history(db, user_id=user_id, limit=20, offset=0)
+
+    # Prepare conversation for Gemini
+        conversation = "\n".join(f"{message.role}: {message.content}"
+        for message in history
+    )
+        prompt = f"""
+        You are VitaMind, a helpful personal health and nutrition assistant.
+        Use the conversation history to understand the user's context.
+        Respond naturally and consider previous messages when relevant.
+        Conversation History:
+        {conversation}
+        Assistant:
+    """
+        # Generate Gemini response
+        reply = await generate_response(prompt)
+        # Save assistant's response
+        await MessageService.create_message(db, MessageCreate(user_id=user_id, role="assistant", content=reply))
+        return reply
+
