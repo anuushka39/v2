@@ -1,23 +1,42 @@
 
 import pytest
 from pathlib import Path
-
+from unittest.mock import AsyncMock
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
-
+from types import SimpleNamespace
+import app.services.meals as meal_service
 from app.database.models import User
 
 
 @pytest.mark.anyio
-async def test_analyze_and_create_meal(client, test_engine):
+async def test_analyze_and_create_meal(client, test_engine, monkeypatch):
+    mock_analysis = SimpleNamespace(
+    meal_type="lunch",
+    description="Dal, rice and salad",
+    items=[
+        {"name": "Dal", "quantity": "1 bowl"},
+        {"name": "Rice", "quantity": "1 cup"},
+    ],
+    calories=650,
+    protein=22,
+    carbohydrates=95,
+    fats=15,
+)
+
+    monkeypatch.setattr(
+        meal_service,
+        "analyze_meal",
+        AsyncMock(return_value=mock_analysis),
+    )
 
     # Create a test user
     user_response = await client.post(
         "/users/",
         json={
             "name": "Test User",
-            "telegram_id": "meal_analysis_test_001"
-        }
+            "telegram_id": "meal_analysis_test_001",
+        },
     )
 
     assert user_response.status_code == 201
@@ -26,7 +45,7 @@ async def test_analyze_and_create_meal(client, test_engine):
     TestSessionFactory = async_sessionmaker(
         test_engine,
         class_=AsyncSession,
-        expire_on_commit=False
+        expire_on_commit=False,
     )
 
     async with TestSessionFactory() as db:
@@ -46,19 +65,16 @@ async def test_analyze_and_create_meal(client, test_engine):
             "/meals/analyze",
             data={
                 "user_id": str(user_id),
-                "prompt": "Identify the food and estimate its nutritional values."
+                "prompt": "Identify the food and estimate its nutritional values.",
             },
             files={
                 "image": (
                     "dal-rice.jpg",
                     image,
-                    "image/jpeg"
+                    "image/jpeg",
                 )
-            }
+            },
         )
-
-    print("\nMeal Analysis API Response:")
-    print(response.json())
 
     assert response.status_code == 201
 

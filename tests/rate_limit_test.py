@@ -36,7 +36,6 @@ def fake_clock(monkeypatch):
     return clock
 
 
-
 async def make_request(app, path="/test", method="GET", ip="127.0.0.1"):
     transport = ASGITransport(
         app=app,
@@ -50,8 +49,8 @@ async def make_request(app, path="/test", method="GET", ip="127.0.0.1"):
         return await client.request(method, path)
 
 
-
 # 1. Requests within the configured limit should succeed.
+@pytest.mark.anyio
 async def test_requests_within_limit(app):
     response1 = await make_request(app)
     response2 = await make_request(app)
@@ -61,6 +60,7 @@ async def test_requests_within_limit(app):
 
 
 # 2. Requests exceeding the limit should return 429.
+@pytest.mark.anyio
 async def test_rate_limit_exceeded(app):
     await make_request(app)
     await make_request(app)
@@ -75,6 +75,7 @@ async def test_rate_limit_exceeded(app):
 
 
 # 3. The limit should reset after the time window expires.
+@pytest.mark.anyio
 async def test_rate_limit_resets_after_window(app, fake_clock):
     await make_request(app)
     await make_request(app)
@@ -89,6 +90,7 @@ async def test_rate_limit_resets_after_window(app, fake_clock):
 
 
 # 4. Different IP addresses should have independent limits.
+@pytest.mark.anyio
 async def test_rate_limit_per_ip(app):
     await make_request(app, ip="192.168.1.1")
     await make_request(app, ip="192.168.1.1")
@@ -101,6 +103,7 @@ async def test_rate_limit_per_ip(app):
 
 
 # 5. Health endpoint should be exempt.
+@pytest.mark.anyio
 async def test_health_endpoint_exempt(app):
     for _ in range(5):
         response = await make_request(app, path="/health")
@@ -109,6 +112,7 @@ async def test_health_endpoint_exempt(app):
 
 
 # 6. Telegram webhook should be exempt.
+@pytest.mark.anyio
 async def test_telegram_webhook_exempt(app):
     for _ in range(5):
         response = await make_request(
@@ -121,12 +125,11 @@ async def test_telegram_webhook_exempt(app):
 
 
 # 7. OPTIONS requests should bypass rate limiting.
+@pytest.mark.anyio
 async def test_options_request_exempt(app):
     await make_request(app)
     await make_request(app)
 
     response = await make_request(app, method="OPTIONS")
 
-    # The endpoint doesn't define OPTIONS, so FastAPI may return 405.
-    # It must not return 429 from our middleware.
     assert response.status_code != 429

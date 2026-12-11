@@ -7,7 +7,7 @@ client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 async def generate_response(prompt: str) -> str:
     """Generate a normal text response using Gemini."""
-    response = await client.aio.models.generate_content(model="gemini-3.5-flash", contents=prompt)
+    response = await client.aio.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
     return response.text or ""
 
 async def analyze_meal(prompt: str, image_bytes: bytes | None = None, mime_type: str | None = None) -> MealAnalysisResponse:
@@ -41,7 +41,7 @@ async def analyze_meal(prompt: str, image_bytes: bytes | None = None, mime_type:
     """ + prompt
     contents[0] = analysis_prompt
     response = await client.aio.models.generate_content(
-        model="gemini-3.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=contents,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
