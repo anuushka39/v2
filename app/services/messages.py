@@ -22,10 +22,10 @@ class MessageService:
         return message
 
     @staticmethod
-    async def get_conversation_history(db: AsyncSession, user_id: int, limit: int, offset: int,) -> list[ConversationMessage]:
+    async def get_conversation_history(db: AsyncSession, user_id: int, limit: int, offset: int, latest: bool = False) -> list[ConversationMessage]:
         if not await MessageRepository.user_exists(db, user_id):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.",)
-        return await MessageRepository.get_by_user(db, user_id, limit, offset)
+        return await MessageRepository.get_by_user(db, user_id, limit, offset, latest)
 
     
     @staticmethod
@@ -34,7 +34,7 @@ class MessageService:
         user_message = await MessageService.create_message(db, MessageCreate( user_id=user_id, role="user", content=content))
 
     # Fetch conversation history
-        history = await MessageService.get_conversation_history(db, user_id=user_id, limit=20, offset=0)
+        history = await MessageService.get_conversation_history(db, user_id=user_id, limit=20, offset=0, latest=True)
 
     # Prepare conversation for Gemini
         conversation = "\n".join(f"{message.role}: {message.content}"

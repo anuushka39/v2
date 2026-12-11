@@ -1,6 +1,5 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm.attributes import set_committed_value
 from cryptography.fernet import Fernet
 
 from app.database.models import ConversationMessage, User
@@ -30,7 +29,8 @@ class MessageRepository:
         await db.refresh(message)
         # Keep plaintext in the returned ORM object,
         # without marking it as a pending database update.
-        set_committed_value(message, "content", original_content)
+        db.expunge(message)
+        message.content = original_content
         return message
 
     @staticmethod
@@ -43,22 +43,30 @@ class MessageRepository:
         )
         message = result.scalar_one_or_none()
         if message is not None:
-            set_committed_value( message, "content", decrypt_message(message.content))
+            encrypted_content = message.content
+            db.expunge(message)
+            message.content = decrypt_message(encrypted_content)
         return message
 
     @staticmethod
-    async def get_by_user(db: AsyncSession, user_id: int, limit: int, offset: int,) -> list[ConversationMessage]:
+    async def get_by_user(db: AsyncSession, user_id: int, limit: int, offset: int, latest: bool = False) -> list[ConversationMessage]:
+        order = (ConversationMessage.created_at.desc(), ConversationMessage.id.desc()
+                 ) if latest else (ConversationMessage.created_at.asc(), ConversationMessage.id.asc())
+
         result = await db.execute(
             select(ConversationMessage)
             .where(ConversationMessage.user_id == user_id)
-            .order_by(
-                ConversationMessage.created_at.asc(),
-                ConversationMessage.id.asc(),
-            )
+            .order_by(*order)
             .limit(limit)
             .offset(offset)
         )
         messages = list(result.scalars().all())
+        if latest:
+            messages.reverse()
+
         for message in messages:
-            set_committed_value(message, "content", decrypt_message(message.content))
+            encrypted_content = message.content
+            db.expunge(message)
+            message.content = decrypt_message(encrypted_content)
+
         return messages
